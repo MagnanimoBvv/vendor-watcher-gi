@@ -8,6 +8,7 @@ function makeReport() {
             counters: {
                 nuevos: 0,
                 descontinuados: 0,
+                excluidosPorFiltro: 0,
                 reactivados: 0,
                 preciosCambiados: 0,
                 costosCambiados: 0,

@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { categoriesV2, surfaces, printingTechniques } = require('./innova.constants');
+const { categoriesV2, surfaces, printingTechniques, literalPrintingTechniques } = require('./innova.constants');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
 const {
@@ -11,6 +11,7 @@ const {
     buildClassificationMetafields,
     filterMetafieldKeys,
     joinComma,
+    resolveLiteralTechniques,
 } = require('./_shared');
 
 async function fetchPage(vendor, page) {
@@ -141,6 +142,10 @@ function getCategories(prod) {
     return tags;
 }
 
+function getLiteralPrintingTechniques(normalized) {
+    return resolveLiteralTechniques(normalized.raw.TecnicasImpresion || [], literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const prod = normalized.raw;
     const materialRaw = (prod.Materiales || []).join(', ');
@@ -150,7 +155,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         tecnicas: [...new Set((prod.TecnicasImpresion || []).map(t => printingTechniques[t] || '').filter(Boolean))].join('-'),
         tecnicasFront: joinComma(prod.TecnicasImpresion || []),
     });
-    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -177,7 +182,7 @@ function buildProductInput(normalized, ctx) {
             { key: 'medidas_de_caja', namespace: 'custom', type: 'single_line_text_field', value: prod['Medidas empaque'] || '' },
             { key: 'piezas_por_caja', namespace: 'custom', type: 'single_line_text_field', value: String(prod['Cantidad empaque'] || '') },
             { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field', value: prod.Descripcion || '' },
-        ], shop),
+        ], shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [
             { name: 'Color', values: [{ name: 'Default' }] },
         ],
@@ -233,6 +238,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n, ctx) => buildAndUploadMedia(n.raw, ctx),

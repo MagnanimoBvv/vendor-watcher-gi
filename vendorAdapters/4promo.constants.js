@@ -462,4 +462,21 @@ const surfaces = {
     "Yute/Algodón": "TEXTIL",
 };
 
-module.exports = { categories, extraCategories, sizes, printingTechniques, quantitys, surfaces };
+
+const literalPrintingTechniques = {
+    'serigrafia':              'SERIGRAFÍA',
+    'grabado laser':           'GRABADO LÁSER',
+    'grabado co2':             'GRABADO LÁSER',
+    'bordado':                 'BORDADO',
+    'sublimacion':             'SUBLIMACION',
+    'tampografia':             '',
+    'grabado en bajo relieve': '',
+    'punta diamante':          '',
+    'sand blast':              '',
+    'dtf':                     '',
+    'impresion uv':            '',
+    'gota de resina':          '',
+    's/metodo':                '',
+};
+
+module.exports = { categories, extraCategories, sizes, printingTechniques, literalPrintingTechniques, quantitys, surfaces };

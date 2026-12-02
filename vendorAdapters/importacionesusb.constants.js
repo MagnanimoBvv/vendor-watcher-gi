@@ -47,9 +47,19 @@ const extraCategories = [
     { any: ['Ecológicas'], tags: 'ecologicos,oficina ecologica' },
 ];
 
+
+const literalPrintingTechniques = {
+    'serigrafia':     'SERIGRAFÍA',
+    'grabado laser':  'GRABADO LÁSER',
+    'tampografia':    '',
+    'gota de resina': '',
+    'full color':     '',
+};
+
 module.exports = {
     normalizedSurfaces,
     printingTechniques,
+    literalPrintingTechniques,
     secondaryOptions,
     primaryCategories,
     extraCategories,

@@ -140,4 +140,18 @@ const quantitys = [
     1000,
 ];
 
-module.exports = { skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques, quantitys };
+
+const literalPrintingTechniques = {
+    'laser':            'GRABADO LÁSER',
+    'serigrafia':       'SERIGRAFÍA',
+    'bordado':          'BORDADO',
+    'tampografia':      '',
+    'hot stamping':     '',
+    'bajo relieve':     '',
+    'alto relieve':     '',
+    'oxidacion sonica': '',
+    'barniz':           '',
+    '3d':               '',
+};
+
+module.exports = { skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, quantitys };

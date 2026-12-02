@@ -299,4 +299,25 @@ const quantitys = [
     1000,
 ];
 
-module.exports = { icons, categories, bebidasRules, normalizedSurfaces, normalizedPrintingTechniques, quantitys };
+
+const literalPrintingTechniques = {
+    'serigrafia':             'SERIGRAFÍA',
+    'grabado en laser':       'GRABADO LÁSER',
+    'grabado laser uv':       'GRABADO LÁSER',
+    'laser co2':              'GRABADO LÁSER',
+    'laser 3d':               'GRABADO LÁSER',
+    'bordado':                'BORDADO',
+    'sublimacion':            'SUBLIMACION',
+    'tampografia':            '',
+    'impresion digital':      '',
+    'grabado en pantografo':  '',
+    'transfer':               '',
+    'dtf textil':             '',
+    'vinilo laser':           '',
+    'dtf uv':                 '',
+    'impresion 360° digital': '',
+    'calco vitrificable':     '',
+    'sand blast':             '',
+};
+
+module.exports = { icons, categories, bebidasRules, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, quantitys };

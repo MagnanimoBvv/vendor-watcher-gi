@@ -1,9 +1,9 @@
 const axios = require('axios');
 const xml2js = require('xml2js');
-const { skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques } = require('./g4.constants');
+const { skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques } = require('./g4.constants');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
-const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, joinComma } = require('./_shared');
+const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma } = require('./_shared');
 
 function soapEnvelope(method, urn) {
     return `<?xml version="1.0" encoding="ISO-8859-1"?>
@@ -144,6 +144,13 @@ function getCategories(p) {
     return (categories[cat] || '') + extra;
 }
 
+// G4 agrega mínimos entre paréntesis ("LASER (a partir de 50 piezas)", "Bordado (No incluido)").
+function getLiteralPrintingTechniques(normalized) {
+    const head = normalized.raw.head;
+    const tokens = String(head.impresion || '').split(/[\/,]/).map(t => t.replace(/\(.*$/, ''));
+    return resolveLiteralTechniques(tokens, literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const head = normalized.raw.head;
     const logical = buildClassificationMetafields({
@@ -152,7 +159,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         tecnicas: normalizedPrintingTechniques[head.impresion] || '',
         tecnicasFront: joinComma(head.impresion || ''),
     });
-    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -177,7 +184,7 @@ function buildProductInput(normalized, ctx) {
             { key: 'medidas_de_caja', namespace: 'custom', type: 'single_line_text_field', value: head.alto_caja && head.ancho_caja && head.largo_caja ? `${head.alto_caja} x ${head.largo_caja} x ${head.ancho_caja} cm` : '', },
             { key: 'piezas_por_caja', namespace: 'custom', type: 'single_line_text_field', value: String(head.piezas_por_caja || '') },
             { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field', value: getProductDescription(head) },
-        ], shop),
+        ], shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [
             { name: 'Color', values: [{ name: 'Default' }] },
         ],
@@ -251,6 +258,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n) => buildMedia(n.raw.group),

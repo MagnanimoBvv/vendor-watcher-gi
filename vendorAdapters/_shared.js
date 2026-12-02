@@ -1,5 +1,6 @@
 const axios = require('axios');
 const sharp = require('sharp');
+const { getShopFilter } = require('../shopFilters');
 
 const DEFAULT_SCALES = [100, 500, 1000];
 
@@ -109,7 +110,42 @@ function slugify(s) {
     return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
 }
 
-function mapShopMetafields(logicalMetafields, shop) {
+function literalKey(s) {
+    return String(s == null ? '' : s)
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/\.+$/, '')
+        .trim();
+}
+
+function resolveLiteralTechniques(tokens, map) {
+    const values = [];
+    const unknown = [];
+    for (const t of tokens || []) {
+        const key = literalKey(t);
+        if (!key) continue;
+        if (!Object.prototype.hasOwnProperty.call(map, key)) {
+            if (!unknown.includes(key)) unknown.push(key);
+            continue;
+        }
+        for (const v of String(map[key]).split('-').map(s => s.trim()).filter(Boolean)) {
+            if (!values.includes(v)) values.push(v);
+        }
+    }
+    return { values, unknown };
+}
+
+function applyLiteralTechniques(logicalMetafields, shop, literalTechniques) {
+    const rule = getShopFilter(shop, 'printingTechniques');
+    if (!rule || !Array.isArray(literalTechniques)) return logicalMetafields;
+    const value = literalTechniques.filter(t => rule.allow.includes(t)).join('-');
+    return logicalMetafields.map(mf => (mf && mf.key === 'tecnicas_de_impresion' ? { ...mf, value } : mf));
+}
+
+function mapShopMetafields(logicalMetafields, shop, opts = {}) {
+    logicalMetafields = applyLiteralTechniques(logicalMetafields, shop, opts.literalTechniques);
     const mapping = shop && shop.metafields;
     if (!mapping) return logicalMetafields;
 
@@ -165,6 +201,8 @@ module.exports = {
     mapShopMetafields,
     slugify,
     joinComma,
+    literalKey,
+    resolveLiteralTechniques,
     buildClassificationMetafields,
     filterMetafieldKeys,
 };

@@ -1,8 +1,8 @@
 const axios = require('axios');
-const { categories, ecoCategories, normalizedSurfaces, normalizedPrintingTechniques } = require('./impressline.constants');
+const { categories, ecoCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques } = require('./impressline.constants');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
-const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, joinComma } = require('./_shared');
+const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma } = require('./_shared');
 
 async function fetchCatalog({ vendor }) {
     const r = await axios.get(vendor.endpoint, { headers: { 'Authorization': `Bearer ${process.env.ILN_AUTH_TOKEN}` } });
@@ -58,6 +58,10 @@ function getCategories(prod) {
     return (categories[cs] || '') + extra;
 }
 
+function getLiteralPrintingTechniques(normalized) {
+    return resolveLiteralTechniques(normalized.raw.tipos_impresion || [], literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const prod = normalized.raw;
     const logical = buildClassificationMetafields({
@@ -66,7 +70,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         tecnicas: getNormalizedPrintingTechniques(prod.tipos_impresion),
         tecnicasFront: joinComma(prod.tipos_impresion || []),
     });
-    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -90,7 +94,7 @@ function buildProductInput(normalized, ctx) {
             { key: 'peso_de_caja', namespace: 'custom', type: 'single_line_text_field', value: prod.peso_caja || '' },
             { key: 'piezas_por_caja', namespace: 'custom', type: 'single_line_text_field', value: String(prod.piezas_por_caja || '') },
             { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field', value: prod.descripcion_completa || '' },
-        ], shop),
+        ], shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [{ name: 'Color', values: [{ name: 'Default' }] }],
     };
     return { input: addCantidadOption(base, shop), meta: {} };
@@ -151,6 +155,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n) => buildMedia(n.raw),

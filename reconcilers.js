@@ -133,6 +133,16 @@ async function reconcileDiscontinued(vendorProducts, shopifyByCode, ctx) {
 
     for (const [code, shopifyProduct] of shopifyByCode) {
         try {
+            // Excluido por los filtros de la tienda (shops.json → filters)
+            if (ctx.excludedCodes && ctx.excludedCodes.has(code)) {
+                if (shopifyProduct.status !== 'DRAFT') {
+                    await ctx.shopifyFns.setProductStatus(shopifyProduct.id, 'DRAFT');
+                    shopifyProduct.status = 'DRAFT';
+                    ctx.entry.counters.excluidosPorFiltro++;
+                }
+                continue;
+            }
+
             const v = vendorByCode.get(code);
 
             if (!v) {

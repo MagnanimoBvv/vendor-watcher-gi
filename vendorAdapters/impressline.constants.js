@@ -158,4 +158,16 @@ const normalizedPrintingTechniques = {
     'Bordado': 'BORDADO',
 };
 
-module.exports = { categories, ecoCategories, normalizedSurfaces, normalizedPrintingTechniques };
+
+const literalPrintingTechniques = {
+    'laser':                  'GRABADO LÁSER',
+    'serigrafia':             'SERIGRAFÍA',
+    'bordado':                'BORDADO',
+    'tampografia':            '',
+    'full color':             '',
+    'full color 360 regular': '',
+    'full color 360 manga':   '',
+    'gota de resina':         '',
+};
+
+module.exports = { categories, ecoCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques };

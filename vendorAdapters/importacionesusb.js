@@ -1,8 +1,8 @@
 const axios = require('axios');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
-const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys } = require('./_shared');
-const { normalizedSurfaces, printingTechniques, secondaryOptions, primaryCategories, extraCategories } = require('./importacionesusb.constants');
+const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques } = require('./_shared');
+const { normalizedSurfaces, printingTechniques, literalPrintingTechniques, secondaryOptions, primaryCategories, extraCategories } = require('./importacionesusb.constants');
 
 function norm(s) {
     return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -81,8 +81,12 @@ function getOptionValues(rawVariant, secondaryName) {
     return values;
 }
 
+function printingTechTokens(raw) {
+    return norm(raw).split(/\s*(?:-|,|\/|\by\b)\s*/).map(s => s.trim()).filter(Boolean);
+}
+
 function getPrintingTechs(raw) {
-    const tokens = norm(raw).split(/\s*(?:-|,|\/|\by\b)\s*/).map(s => s.trim()).filter(Boolean);
+    const tokens = printingTechTokens(raw);
     const normalized = [];
     const display = [];
     for (const t of tokens) {
@@ -117,6 +121,10 @@ function getCategories(head) {
     return [...new Set(tags.join(',').split(',').map(s => s.trim()).filter(Boolean))].join(',');
 }
 
+function getLiteralPrintingTechniques(normalized) {
+    return resolveLiteralTechniques(printingTechTokens(normalized.raw.head.tecnica), literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const head = normalized.raw.head;
     const techs = getPrintingTechs(head.tecnica);
@@ -126,7 +134,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         tecnicas: techs.normalized,
         tecnicasFront: techs.display,
     });
-    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -152,7 +160,7 @@ function buildProductInput(normalized, ctx) {
         descriptionHtml: head.descripcion,
         vendor: vendor.name,
         tags: getCategories(head),
-        metafields: mapShopMetafields(metafields, shop),
+        metafields: mapShopMetafields(metafields, shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [
             { name: 'Color', values: [{ name: 'Default' }] },
             ...(secondaryName ? [{ name: secondaryName, values: [{ name: 'Default' }] }] : []),
@@ -226,6 +234,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n) => buildMedia(n.raw.group),

@@ -663,4 +663,25 @@ const quantitys = [
     1000
 ];
 
-module.exports = { surfaces, printingTechniques, categories, categoriesV2, quantitys };
+
+const literalPrintingTechniques = {
+    'serigrafia':                                  'SERIGRAFÍA',
+    'grabado laser':                               'GRABADO LÁSER',
+    'grabado laser (se ilumina el logo)':          'GRABADO LÁSER',
+    'bordado':                                     'BORDADO',
+    'sublimado':                                   'SUBLIMACION',
+    'tampografia':                                 '',
+    'tampografia con tinta especial para silicon': '',
+    'dtf uv':                                      '',
+    'sticker uv':                                  '',
+    'goteado de resina':                           '',
+    'impresion digital':                           '',
+    'embozado':                                    '',
+    'offset':                                      '',
+    'sandblast':                                   '',
+    'dtf':                                         '',
+    'dtf textil':                                  '',
+    'impresion 360':                               '',
+};
+
+module.exports = { surfaces, printingTechniques, literalPrintingTechniques, categories, categoriesV2, quantitys };

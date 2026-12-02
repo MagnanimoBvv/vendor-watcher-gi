@@ -3,6 +3,7 @@ const { makeShopifyFunctions } = require('./shopifyFunctions');
 const { getAdapter } = require('./vendorAdapters');
 const { parseHandle } = require('./handleParser');
 const { computeTargetPrice, computeTargetCost } = require('./pricing');
+const { applyShopFilters } = require('./shopFilters');
 const {
     expireTagWindows,
     reconcileNewProducts,
@@ -67,7 +68,20 @@ async function runShopVendor(shop, vendor, opts, report) {
         entry,
         metafieldKeys: opts.metafieldKeys || null,
         mediaRefreshed: new Set(),
+        excludedCodes: new Set(),
     };
+
+    try {
+        const { kept, excludedCodes } = applyShopFilters(vendorProducts, ctx);
+        if (kept !== vendorProducts) {
+            console.log(`  filtros de tienda: ${excludedCodes.size} de ${vendorProducts.length} productos excluidos`);
+        }
+        vendorProducts = kept;
+        ctx.excludedCodes = excludedCodes;
+    } catch (err) {
+        report.logError(entry, 'filters', err);
+        return;
+    }
 
     if (opts.updateMetafields) {
         await reconcileMetafields(vendorProducts, shopifyByCode, ctx, { mode: 'clear' });

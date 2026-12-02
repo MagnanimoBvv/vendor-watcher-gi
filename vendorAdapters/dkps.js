@@ -2,10 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const FormData = require('form-data');
-const { categories, printingTechniques, normalizedSurfaces, normalizedPrintingTechniques, warehouses } = require('./dkps.constants');
+const { categories, printingTechniques, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, warehouses } = require('./dkps.constants');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
-const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, joinComma } = require('./_shared');
+const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma } = require('./_shared');
 
 const PRODUCTS_URL = 'https://bfekkcapbvnilicqzpkr.supabase.co/functions/v1/api-rest/api/productos';
 const STOCKS_URL = 'https://bfekkcapbvnilicqzpkr.supabase.co/functions/v1/api-rest/api/productos/precios-existencias';
@@ -118,6 +118,10 @@ function getNormalizedPrintingTechs(arr) {
     return [...new Set((arr || []).map(t => normalizedPrintingTechniques[t] || ''))].filter(Boolean).join('-');
 }
 
+function getLiteralPrintingTechniques(normalized) {
+    return resolveLiteralTechniques(getPrintingTechs(normalized.raw.head, normalized.code), literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const head = normalized.raw.head;
     const model = normalized.code;
@@ -130,7 +134,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         values.material = printableSurface(head.materialProducto, head.descripcion, normalizedSurfaces);
         values.materialFront = head.materialProducto ;
     }
-    return mapShopMetafields(filterMetafieldKeys(buildClassificationMetafields(values), keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(buildClassificationMetafields(values), keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -163,7 +167,7 @@ function buildProductInput(normalized, ctx) {
             ...(head.medidaCaja ? [{ key: 'medidas_de_caja', namespace: 'custom', type: 'single_line_text_field', value: `${head.medidaCaja} cm` }] : []),
             { key: 'piezas_por_caja', namespace: 'custom', type: 'single_line_text_field', value: String(head.piezasPorCaja || '') },
             { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field', value: head.descripcion || '' },
-        ], shop),
+        ], shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [
             { name: 'Color', values: [{ name: 'Default' }] },
             ...(hasSize ? [{ name: 'Talla', values: [{ name: 'Default' }] }] : []),
@@ -288,6 +292,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n, ctx) => buildMedia(n.raw.group, ctx),

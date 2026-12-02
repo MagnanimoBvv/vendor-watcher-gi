@@ -484,4 +484,19 @@ const warehouses = [
     'Disponible Almacen 24',
 ];
 
-module.exports = { categories, extraCategories, printingTechniques, normalizedSurfaces, normalizedPrintingTechniques, quantitys, warehouses };
+
+const literalPrintingTechniques = {
+    'se':    'SERIGRAFÍA',
+    'gl':    'GRABADO LÁSER',
+    'sub':   'SUBLIMACION',
+    'br':    'BORDADO',
+    'tm':    '',
+    'fc':    '',
+    'dtft':  '',
+    'gs':    '',
+    'hs':    '',
+    'gr':    '',
+    'dtfuv': '',
+};
+
+module.exports = { categories, extraCategories, printingTechniques, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, quantitys, warehouses };

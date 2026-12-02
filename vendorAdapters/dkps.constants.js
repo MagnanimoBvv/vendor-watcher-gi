@@ -191,4 +191,19 @@ const warehouses = [
     'CORREO MAYOR',
 ];
 
-module.exports = { categories, printingTechniques, normalizedSurfaces, normalizedPrintingTechniques, warehouses };
+
+const literalPrintingTechniques = {
+    'serigrafia':                      'SERIGRAFÍA',
+    'grabado laser':                   'GRABADO LÁSER',
+    'bordado':                         'BORDADO',
+    'sublimacion':                     'SUBLIMACION',
+    'sublimacion (solo color blanco)': 'SUBLIMACION',
+    'recorte de vinil':                '',
+    'dtf':                             '',
+    'dtf uv':                          '',
+    'sublibordado':                    '',
+    'vinil impreso':                   '',
+    'impresion uv 360':                '',
+};
+
+module.exports = { categories, printingTechniques, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, warehouses };

@@ -1,8 +1,8 @@
 const axios = require('axios');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
-const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, joinComma } = require('./_shared');
-const { surfaces, categoryMap, colorMap, printingTechniques, normalizedPrintingTechniques, SIZE_GUIDE_URL, } = require('./preslow.constants');
+const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma } = require('./_shared');
+const { surfaces, categoryMap, colorMap, printingTechniques, normalizedPrintingTechniques, literalPrintingTechniques, SIZE_GUIDE_URL, } = require('./preslow.constants');
 
 async function fetchCatalog({ vendor }) {
     const r = await axios.get(vendor.endpoint, { headers: { 'x-api-key': process.env.PW_KEY } });
@@ -46,6 +46,10 @@ function technicalSheetUrl(modelo) {
     return `https://api.preslow.app/public/ecommerce/${modelo}.pdf`;
 }
 
+function getLiteralPrintingTechniques() {
+    return resolveLiteralTechniques(printingTechniques, literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const head = normalized.raw.head;
     const logical = buildClassificationMetafields({
@@ -54,7 +58,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         tecnicas: getNormalizedPrintingTechs(printingTechniques),
         tecnicasFront: joinComma(printingTechniques),
     });
-    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -74,7 +78,7 @@ function buildProductInput(normalized, ctx) {
             { key: 'tecnicas_de_impresion', namespace: 'custom', type: 'single_line_text_field', value: getNormalizedPrintingTechs(printingTechniques) },
             { key: 'tecnicas_de_impresion_front', namespace: 'custom', type: 'single_line_text_field', value: joinComma(printingTechniques) },
             { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field', value: head.descripcion || '' },
-        ], shop),
+        ], shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [
             { name: 'Color', values: [{ name: 'Default' }] },
             { name: 'Talla', values: [{ name: 'Default' }] },
@@ -186,6 +190,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n, ctx) => buildMedia(n.raw.group, ctx),

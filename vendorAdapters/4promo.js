@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { categories, extraCategories, sizes, printingTechniques, surfaces } = require('./4promo.constants');
+const { categories, extraCategories, sizes, printingTechniques, literalPrintingTechniques, surfaces } = require('./4promo.constants');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
 const {
@@ -11,6 +11,7 @@ const {
     buildClassificationMetafields,
     filterMetafieldKeys,
     joinComma,
+    resolveLiteralTechniques,
 } = require('./_shared');
 
 async function fetchCatalog({ vendor }) {
@@ -64,6 +65,11 @@ function productHasSize(group) {
     return group.some(v => sizes.includes(v.modelo));
 }
 
+function getLiteralPrintingTechniques(normalized) {
+    const head = normalized.raw.head;
+    return resolveLiteralTechniques(String(head.metodos_impresion || '').split('-'), literalPrintingTechniques);
+}
+
 function buildMetafieldsForUpdate(normalized, ctx, keys) {
     const head = normalized.raw.head;
     const logical = buildClassificationMetafields({
@@ -72,7 +78,7 @@ function buildMetafieldsForUpdate(normalized, ctx, keys) {
         tecnicas: [...new Set((head.metodos_impresion.split('-') || []).map(t => printingTechniques[t] || '').filter(Boolean))].join('-'),
         tecnicasFront: joinComma(head.metodos_impresion || '', '-'),
     });
-    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop);
+    return mapShopMetafields(filterMetafieldKeys(logical, keys), ctx.shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values });
 }
 
 function buildProductInput(normalized, ctx) {
@@ -113,7 +119,7 @@ function buildProductInput(normalized, ctx) {
               value: String(head.piezas) },
             { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field',
               value: head.descripcion || '' },
-        ], shop),
+        ], shop, { literalTechniques: getLiteralPrintingTechniques(normalized).values }),
         productOptions: [
             { name: 'Color', values: [{ name: 'Default' }] },
             ...(hasSize ? [{ name: 'Talla', values: [{ name: 'Default' }] }] : []),
@@ -195,6 +201,7 @@ module.exports = {
     fetchCatalog,
     buildProductInput,
     buildMetafieldsForUpdate,
+    getLiteralPrintingTechniques,
     expandVariantsForUpload,
     uploadNewProduct,
     buildAllMedia: (n) => buildMedia(n.raw.group),
