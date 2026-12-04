@@ -70,7 +70,7 @@
     "graphqlUrlEnv": "GRAPHQL_URL_PSP",
     "handleFormat": "standard",
     "productFormat": "simple",
-    "vendors": ["4p", "po", "in"],
+    "vendors": ["4p", "po", "in", "iu"],
     "priceDivisor": {
       "default": 0.56
     },
@@ -83,7 +83,8 @@
     "vendorNameToAbbr": {
       "4Promo": "4p",
       "PromoOpcion": "po",
-      "Innova": "in"
+      "Innova": "in",
+      "ImportacionesUSB": "iu"
     }
   },
   {
