@@ -127,8 +127,9 @@
     "abbr": "iu",
     "name": "ImportacionesUSB",
     "adapter": "importacionesusb",
-    "endpoint": "https://webservice-importaciones.web.app/json",
-    "credentialEnvs": [],
+    "tokenEnv": "SHOPIFY_TOKEN_IUSB",
+    "graphqlUrlEnv": "GRAPHQL_URL_IUSB",
+    "credentialEnvs": ["SHOPIFY_TOKEN_IUSB", "GRAPHQL_URL_IUSB"],
     "rules": {
       "newProducts":  { "strategy": "diff" },
       "discontinued": { "strategy": "diff" },
