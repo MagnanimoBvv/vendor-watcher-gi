@@ -1,4 +1,4 @@
-const axios = require('axios');
+const { makeShopifyClient } = require('../shopifyClient');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
 const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques } = require('./_shared');
@@ -13,23 +13,134 @@ function skuParts(sku) {
     return { model, segment, color };
 }
 
-async function fetchCatalog({ vendor }) {
-    const r = await axios.get(vendor.endpoint);
-    const body = r.data;
-    if (!body || body.success !== true || !Array.isArray(body.data) || body.data.length === 0) {
-        const items = body && Array.isArray(body.data) ? body.data.length : 'n/a';
-        throw new Error(`[importacionesusb] respuesta inválida del webservice (success=${body && body.success}, items=${items})`);
+const VARIANT_FIELDS = 'sku title price inventoryQuantity image { url }';
+
+const CATALOG_QUERY = `
+    query ($cursor: String) {
+        products(first: 50, after: $cursor, query: "status:active", sortKey: ID) {
+            pageInfo { hasNextPage endCursor }
+            nodes {
+                id
+                title
+                description
+                collections(first: 30) { nodes { title } }
+                featuredMedia { ... on MediaImage { image { url } } }
+                media(first: 50) { nodes { ... on MediaImage { image { url } } } }
+                medidas: metafield(namespace: "custom", key: "medidas") { value }
+                material: metafield(namespace: "custom", key: "material") { value }
+                tecnica: metafield(namespace: "custom", key: "tecnica") { value }
+                piezasPorCaja: metafield(namespace: "custom", key: "piezas_por_caja") { value }
+                variants(first: 100) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { ${VARIANT_FIELDS} }
+                }
+            }
+        }
+    }
+`;
+
+const REMAINING_VARIANTS_QUERY = `
+    query ($id: ID!, $cursor: String) {
+        product(id: $id) {
+            variants(first: 100, after: $cursor) {
+                pageInfo { hasNextPage endCursor }
+                nodes { ${VARIANT_FIELDS} }
+            }
+        }
+    }
+`;
+
+function makeSourceClient(vendor, env) {
+    return makeShopifyClient({
+        graphqlUrl: env[vendor.graphqlUrlEnv],
+        token: env[vendor.tokenEnv],
+    });
+}
+
+async function fetchAllVariants(client, product) {
+    const variants = [...product.variants.nodes];
+    let pageInfo = product.variants.pageInfo;
+    while (pageInfo && pageInfo.hasNextPage) {
+        const res = await client.graphql(REMAINING_VARIANTS_QUERY, { id: product.id, cursor: pageInfo.endCursor });
+        const page = res.data.product.variants;
+        variants.push(...page.nodes);
+        pageInfo = page.pageInfo;
+    }
+    return variants;
+}
+
+async function fetchSourceProducts(client) {
+    const products = [];
+    let cursor = null;
+    for (;;) {
+        const res = await client.graphql(CATALOG_QUERY, { cursor });
+        const page = res.data.products;
+        for (const p of page.nodes) {
+            p.variants = await fetchAllVariants(client, p);
+            products.push(p);
+        }
+        if (!page.pageInfo.hasNextPage) break;
+        cursor = page.pageInfo.endCursor;
+    }
+    return products;
+}
+
+function metafieldValue(mf) {
+    return mf && mf.value != null ? mf.value : '';
+}
+
+function imageUrl(node) {
+    return (node && node.image && node.image.url) || '';
+}
+
+function toRows(product) {
+    const featured = imageUrl(product.featuredMedia);
+    const imagenes = [...new Set([featured, ...product.media.nodes.map(imageUrl)].filter(Boolean))];
+    const shared = {
+        nombre: product.title,
+        descripcion: product.description,
+        medidas: metafieldValue(product.medidas),
+        material: metafieldValue(product.material),
+        tecnica: metafieldValue(product.tecnica),
+        piezas_por_caja: metafieldValue(product.piezasPorCaja),
+        colecciones: product.collections.nodes.map(c => c.title),
+        imagenes,
+    };
+    return product.variants.map(v => ({
+        sku: v.sku,
+        variante: v.title,
+        inventario: v.inventoryQuantity,
+        precio: Number(v.price),
+        imagen: imageUrl(v) || featured,
+        ...shared,
+    }));
+}
+
+async function fetchCatalog({ vendor, env = process.env }) {
+    const client = makeSourceClient(vendor, env);
+    const products = await fetchSourceProducts(client);
+    if (products.length === 0) {
+        throw new Error('[importacionesusb] la tienda Shopify de IUSB no devolvió productos activos');
     }
 
+    const chunks = [];
+    for (const product of products) {
+        const rows = toRows(product).filter(r => {
+            if (skuParts(r.sku).model) return true;
+            console.warn(`[importacionesusb] skip variante sin SKU: ${product.title} / ${r.variante}`);
+            return false;
+        });
+        if (rows.length > 0) chunks.push(rows);
+    }
+    chunks.sort((a, b) => String(a[0].sku).localeCompare(String(b[0].sku)));
+
     const byModel = new Map();
-    for (const p of body.data) {
-        const { model } = skuParts(p.sku);
-        if (!model) {
-            console.warn(`[importacionesusb] skip registro sin SKU: ${JSON.stringify(p).slice(0, 120)}`);
-            continue;
+    for (const rows of chunks) {
+        for (const p of rows) {
+            const { model } = skuParts(p.sku);
+            if (!byModel.has(model)) byModel.set(model, []);
+            byModel.get(model).push(p);
         }
-        if (!byModel.has(model)) byModel.set(model, []);
-        byModel.get(model).push(p);
     }
 
     const out = [];
@@ -152,6 +263,7 @@ function buildProductInput(normalized, ctx) {
         { key: 'tecnicas_de_impresion', namespace: 'custom', type: 'single_line_text_field', value: techs.normalized },
         { key: 'tecnicas_de_impresion_front', namespace: 'custom', type: 'single_line_text_field', value: techs.display },
         { key: 'detalles', namespace: 'custom', type: 'multi_line_text_field', value: String(head.descripcion || '').trim() },
+        { key: 'piezas_por_caja', namespace: 'custom', type: 'single_line_text_field', value: String(head.piezas_por_caja || '').trim() },
     ].filter(m => m.value);
 
     const base = {
@@ -169,20 +281,22 @@ function buildProductInput(normalized, ctx) {
     return { input: addCantidadOption(base, shop), meta: { secondaryName } };
 }
 
-function uniqueImageUrls(group) {
-    return [...new Set(group.map(v => v.imagen).filter(Boolean))];
+function galleryUrls(group) {
+    return [...new Set([
+        ...group.flatMap(v => v.imagenes || []),
+        ...group.map(v => v.imagen),
+    ].filter(Boolean))];
 }
 
 function buildMedia(group) {
-    return uniqueImageUrls(group).map(url => {
+    const title = String((group[0] && group[0].nombre) || '').trim();
+    return galleryUrls(group).map(url => {
         const firstUser = group.find(v => v.imagen === url);
-        return { alt: getOptionValues(firstUser, null)[0].name, mediaContentType: 'IMAGE', originalSource: url };
+        const alt = firstUser ? getOptionValues(firstUser, null)[0].name : title;
+        return { alt, mediaContentType: 'IMAGE', originalSource: url };
     });
 }
 
-// La imagen del proveedor va por SKU y no siempre por color (en LIB023 cambia por tamaño),
-// así que se liga cada variante a la posición de su propia imagen; si los nodos de media
-// no corresponden 1:1 con las URLs, se cae al match por alt (color) o a la primera.
 function resolveMediaId(rawVariant, color, productMediaNodes, imageUrls) {
     if (!productMediaNodes || productMediaNodes.length === 0) return null;
     const idx = imageUrls.indexOf(rawVariant.imagen);
@@ -210,7 +324,7 @@ function buildBaseVariantPayload(rawVariant, productMediaNodes, ctx, secondaryNa
 function expandVariantsForUpload(normalized, ctx, productResponse) {
     const productMediaNodes = productResponse && productResponse.media && productResponse.media.nodes;
     const secondaryName = getSecondaryOptionName(normalized.raw.group);
-    const imageUrls = uniqueImageUrls(normalized.raw.group);
+    const imageUrls = galleryUrls(normalized.raw.group);
     const out = [];
     for (const v of normalized.raw.group) {
         const base = buildBaseVariantPayload(v, productMediaNodes, ctx, secondaryName, imageUrls);

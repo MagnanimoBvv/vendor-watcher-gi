@@ -76,6 +76,8 @@ jobs:
           DKPS_AUTH_TOKEN:        ${{ secrets.DKPS_AUTH_TOKEN }}
           DKPS_WEB_AUTH_TOKEN:    ${{ secrets.DKPS_WEB_AUTH_TOKEN }}
           PW_KEY:                 ${{ secrets.PW_KEY }}
+          SHOPIFY_TOKEN_IUSB:     ${{ secrets.SHOPIFY_TOKEN_IUSB }}
+          GRAPHQL_URL_IUSB:       ${{ secrets.GRAPHQL_URL_IUSB }}
         run: |
           ARGS="--shop=${{ matrix.shop }} --vendor=${{ matrix.vendor }}"
           if [ "${{ github.event.inputs.dryRun }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
