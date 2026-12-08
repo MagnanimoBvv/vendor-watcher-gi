@@ -76,6 +76,7 @@ const categories = {
     'ESCRITURA - CRAYOLAS': 'hogar,ninos',
     'SUBLIMACIÓN - VARIOS': 'tecnologia,accesorios de tecnologia',
     'OFICINA - RELOJES': 'oficina,accesorios de oficina',
+    'OFICINA - RECONOCIMIENTOS': 'oficina,accesorios de oficina',
     'SUBLIMACIÓN - TEQUILEROS': 'bebidas,vasos',
     'SUBLIMACIÓN - DECORATIVOS': 'hogar,accesorios del hogar',
     'SUBLIMACIÓN - ACCESORIOS': 'hogar,accesorios del hogar',
