@@ -33,6 +33,9 @@ async function runShopVendor(shop, vendor, opts, report) {
     try {
         vendorProducts = await adapter.fetchCatalog({ vendor, env: process.env });
         console.log(`  vendor: ${vendorProducts.length} productos`);
+        if (vendorProducts.length === 0) {
+            throw new Error('el proveedor devolvió un catálogo vacío');
+        }
     } catch (err) {
         report.logError(entry, 'fetchCatalog', err);
         return;

@@ -4,10 +4,21 @@ const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
 const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma } = require('./_shared');
 
+function parseResponse(body) {
+    const m = String(body).match(/<string[^>]*>(.*)<\/string>/s);
+    if (!m) throw new Error('respuesta de Doble Vela con formato inesperado');
+
+    const { intCodigo, strMensaje, Resultado } = JSON.parse(m[1]);
+    if (Number(intCodigo) !== 0) {
+        throw new Error(`Doble Vela rechazó la consulta (código ${intCodigo}): ${strMensaje || 'sin mensaje'}`);
+    }
+    if (!Array.isArray(Resultado)) throw new Error('respuesta de Doble Vela sin lista de productos');
+    return Resultado;
+}
+
 async function fetchCatalog({ vendor }) {
     const r = await axios.get(vendor.endpoint, { params: { Key: process.env.DV_KEY } });
-    const m = String(r.data).match(/<string[^>]*>(.*)<\/string>/s);
-    const list = m ? JSON.parse(m[1]).Resultado : [];
+    const list = parseResponse(r.data);
 
     const byModel = new Map();
     for (const p of list) {
