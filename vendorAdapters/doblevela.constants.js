@@ -7,6 +7,7 @@ const categories = {
     'BEBIDAS - TERMOS': 'bebidas,termos',
     'HOGAR Y ESTILO DE VIDA - BBQ': 'hogar,cocina',
     'HOGAR Y ESTILO DE VIDA - ACCESORIOS DE COCINA': 'hogar,cocina',
+    'HOGAR Y ESTILO DE VIDA - PORTA VIANDAS': 'hogar,cocina',
     'TEXTILES - BOLSAS': 'textil,bolsas y morrales', //
     'HOGAR Y ESTILO DE VIDA - ACCESORIOS PARA HOGAR': 'hogar,accesorios del hogar',
     'ESCRITURA - BOLÍGRAFOS ECOLÓGICOS': 'ecologicos,boligrafos ecologicos,oficina',

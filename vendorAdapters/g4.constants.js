@@ -40,6 +40,7 @@ const extraCategories = {
     'Taza Vidrio borosilicato': 'bebidas,tazas',
     'Taza Acero inoxidable': 'bebidas,tazas',
     'undefined ACERO INOXIDABLE': 'bebidas,termos',
+    'Termo ACERO INOXIDABLE': 'bebidas,termos',
     'Disfruta Acero inoxidable': 'bebidas,termos',
     'Un Acero inoxidable': 'bebidas,termos',
     'Con Acero inoxidable': 'bebidas,termos',
