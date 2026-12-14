@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        shop: [gi, hhg, psp]
+        shop: [gi, hhg, psp, wp]
         vendor: [4p, po, in, dv, cdo, il, g4, dk, pw, iu]
         exclude:
           - shop: psp
@@ -59,7 +59,9 @@ jobs:
           GRAPHQL_URL_HHG:        ${{ secrets.GRAPHQL_URL_HHG }}
           SHOPIFY_TOKEN_PSP:      ${{ secrets.SHOPIFY_TOKEN_PSP }}
           GRAPHQL_URL_PSP:        ${{ secrets.GRAPHQL_URL_PSP }}
-          
+          SHOPIFY_TOKEN_WP:       ${{ secrets.SHOPIFY_TOKEN_WP }}
+          GRAPHQL_URL_WP:         ${{ secrets.GRAPHQL_URL_WP }}
+
           FP_AUTH_TOKEN:          ${{ secrets.FP_AUTH_TOKEN }}
           PO_USER:                ${{ secrets.PO_USER }}
           PO_PASS:                ${{ secrets.PO_PASS }}

@@ -88,6 +88,40 @@
     }
   },
   {
+    "shop": "wp",
+    "tokenEnv": "SHOPIFY_TOKEN_WP",
+    "graphqlUrlEnv": "GRAPHQL_URL_WP",
+    "handleFormat": "standard",
+    "productFormat": "escalas",
+    "scales": [200, 500, 1000, 2000, 4000, 5000, 10000],
+    "vendors": ["4p", "po", "in", "dv", "cdo", "il", "g4", "dk", "pw", "iu"],
+    "filters": [
+      { "type": "printingTechniques", "allow": ["SERIGRAFÍA", "GRABADO LÁSER", "BORDADO", "SUBLIMACION"] }
+    ],
+    "priceDivisor": {
+      "default": 0.84
+    },
+    "metafields": {
+      "material": "superficie",
+      "material_front": "superficie_front",
+      "medidas": "medidas",
+      "tecnicas_de_impresion": "tecnicas_de_impresion",
+      "capacidad": "capacidad"
+    },
+    "vendorNameToAbbr": {
+      "4Promo": "4p",
+      "PromoOpcion": "po",
+      "Innova": "in",
+      "Doble Vela": "dv",
+      "CDO": "cdo",
+      "Impressline": "il",
+      "G4": "g4",
+      "DKPS": "dk",
+      "Preslow": "pw",
+      "ImportacionesUSB": "iu"
+    }
+  },
+  {
     "shop": "link",
     "tokenEnv": "SHOPIFY_TOKEN_LINK",
     "graphqlUrlEnv": "GRAPHQL_URL_LINK",
