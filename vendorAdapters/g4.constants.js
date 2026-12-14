@@ -155,4 +155,6 @@ const literalPrintingTechniques = {
     '3d':               '',
 };
 
-module.exports = { skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, quantitys };
+const webProductBaseUrl = 'https://www.g4mexico.com/producto';
+
+module.exports = { webProductBaseUrl, skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques, quantitys };

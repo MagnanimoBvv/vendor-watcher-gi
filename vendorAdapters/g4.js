@@ -3,7 +3,8 @@ const xml2js = require('xml2js');
 const { skipAdventages, ecoAdventages, categories, extraCategories, normalizedSurfaces, normalizedPrintingTechniques, literalPrintingTechniques } = require('./g4.constants');
 const { buildHandle } = require('../handleParser');
 const { printableSurface } = require('./surfaces');
-const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma } = require('./_shared');
+const { addCantidadOption, expandVariantForShopify, getShopifyVariantKey, mapShopMetafields, buildClassificationMetafields, filterMetafieldKeys, resolveLiteralTechniques, joinComma, literalKey } = require('./_shared');
+const { scrapeProductImages, urlExists } = require('./g4.scraper');
 
 function soapEnvelope(method, urn) {
     return `<?xml version="1.0" encoding="ISO-8859-1"?>
@@ -192,9 +193,14 @@ function buildProductInput(normalized, ctx) {
     return { input: addCantidadOption(base, shop), meta: {} };
 }
 
-function buildMedia(group) {
+const isValidUrl = (u) => /\.(jpe?g|png|webp)$/i.test(String(u || ''));
+
+function getPrincipalUrl(variant) {
+    return variant.imagenes && variant.imagenes.principal && variant.imagenes.principal.url;
+}
+
+function buildMediaFromWebservice(group) {
     const media = [];
-    const isValidUrl = (u) => /\.(jpg|png)$/i.test(String(u || ''));
     group.forEach((variant, i) => {
         if (i === 0) {
             const ambUrl = variant.imagenes && variant.imagenes.ambientada && variant.imagenes.ambientada.url;
@@ -205,12 +211,64 @@ function buildMedia(group) {
                 if (isValidUrl(ad.url)) media.push({ mediaContentType: 'IMAGE', originalSource: ad.url });
             }
         }
-        const principalUrl = variant.imagenes && variant.imagenes.principal && variant.imagenes.principal.url;
+        const principalUrl = getPrincipalUrl(variant);
         if (isValidUrl(principalUrl)) media.push({ alt: variant.nombre_color, mediaContentType: 'IMAGE', originalSource: principalUrl });
     });
-    media.push({ mediaContentType: 'IMAGE', originalSource: `https://g4mexico.com/imagen-producto/${group[0].model}_specification.jpg` });
-    media.push({ mediaContentType: 'IMAGE', originalSource: `https://g4mexico.com/imagen-producto/${group[0].model}_specification.png` });
     return media;
+}
+
+function fileStem(url) {
+    const name = String(url).split(/[?#]/)[0].split('/').pop() || '';
+    let decoded = name;
+    try { decoded = decodeURIComponent(name); } catch (_) { /* se queda el nombre crudo */ }
+    return decoded.replace(/\.[^.]+$/, '').toLowerCase();
+}
+
+function findWebColorImage(web, variant) {
+    const sku = String(variant.codigo_producto || '').toLowerCase();
+    const byFile = sku && web.colors.find(c => fileStem(c.url) === sku);
+    if (byFile) return byFile.url;
+    const color = literalKey(variant.nombre_color);
+    const byTitle = color && web.colors.find(c => literalKey(c.title) === color);
+    return byTitle ? byTitle.url : null;
+}
+
+function buildMediaFromWeb(web, group) {
+    const media = [];
+    if (web.hero) media.push({ mediaContentType: 'IMAGE', originalSource: web.hero });
+    for (const url of web.gallery) media.push({ mediaContentType: 'IMAGE', originalSource: url });
+    for (const variant of group) {
+        const url = findWebColorImage(web, variant) || (group.length > 1 ? getPrincipalUrl(variant) : null);
+        if (isValidUrl(url)) media.push({ alt: variant.nombre_color, mediaContentType: 'IMAGE', originalSource: url });
+    }
+    return media;
+}
+
+async function buildSpecificationMedia(model) {
+    const urls = ['jpg', 'png'].map(ext => `https://g4mexico.com/imagen-producto/${model}_specification.${ext}`);
+    const exists = await Promise.all(urls.map(urlExists));
+    return urls.filter((_, i) => exists[i]).map(url => ({ mediaContentType: 'IMAGE', originalSource: url }));
+}
+
+function dedupeMedia(media) {
+    const byUrl = new Map();
+    for (const m of media) {
+        const kept = byUrl.get(m.originalSource);
+        if (!kept) byUrl.set(m.originalSource, m);
+        else if (!kept.alt && m.alt) kept.alt = m.alt;
+    }
+    return [...byUrl.values()];
+}
+
+async function buildMedia(group) {
+    const model = group[0].model;
+    const web = await scrapeProductImages(model);
+    const fromWeb = Boolean(web && (web.hero || web.gallery.length > 0));
+    const media = fromWeb ? buildMediaFromWeb(web, group) : buildMediaFromWebservice(group);
+    media.push(...await buildSpecificationMedia(model));
+    const out = dedupeMedia(media);
+    console.log(`  [g4] ${model}: ${out.length} imágenes (${fromWeb ? 'web' : 'webservice'})`);
+    return out;
 }
 
 function buildBaseVariantPayload(rawVariant, productMediaNodes, ctx, colorCount) {
@@ -245,7 +303,7 @@ function expandVariantsForUpload(normalized, ctx, productResponse) {
 
 async function uploadNewProduct(normalized, ctx) {
     const { input } = buildProductInput(normalized, ctx);
-    const media = buildMedia(normalized.raw.group);
+    const media = await buildMedia(normalized.raw.group);
     const productResponse = await ctx.shopifyFns.productCreate(input, media);
     if (!productResponse || !productResponse.id) throw new Error(`productCreate vacío para ${normalized.code}`);
     const expanded = expandVariantsForUpload(normalized, ctx, productResponse);
