@@ -14,9 +14,20 @@ const {
     resolveLiteralTechniques,
 } = require('./_shared');
 
+function dedupeRows(rows) {
+    const byVariant = new Map();
+    for (const row of rows) {
+        const key = JSON.stringify([row.id_articulo, row.modelo]);
+        if (!byVariant.has(key)) byVariant.set(key, row);
+    }
+    return [...byVariant.values()];
+}
+
 async function fetchCatalog({ vendor }) {
     const response = await axios.get(vendor.endpoint, { headers: { 'Authorization': `Bearer ${process.env.FP_AUTH_TOKEN}` } });
-    const rows = response.data;
+    const rows = dedupeRows(response.data);
+    const duplicated = response.data.length - rows.length;
+    if (duplicated > 0) console.log(`  [4promo] ${duplicated} filas duplicadas ignoradas`);
 
     const byModel = new Map();
     for (const row of rows) {
