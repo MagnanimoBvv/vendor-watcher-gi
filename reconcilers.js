@@ -299,6 +299,13 @@ async function addNuevoColorTag(shopifyProduct, ctx) {
     }
 }
 
+function hasOnlyPlaceholderVariant(shopifyProduct) {
+    const variants = shopifyProduct.variants.nodes;
+    if (variants.length !== 1 || variants[0].sku) return false;
+    const options = variants[0].selectedOptions || [];
+    return options.length > 0 && options.every(o => o.value === 'Default' || o.value === 'Default Title');
+}
+
 async function reconcileVariants(vendorProducts, shopifyByCode, ctx) {
     const adapter = ctx.adapter;
     const shop = ctx.shop;
@@ -316,6 +323,7 @@ async function reconcileVariants(vendorProducts, shopifyByCode, ctx) {
             const probe = adapter.expandVariantsForUpload(v, ctx, shopifyProduct);
             const hasNew = probe.some(e => !svByKey.has(e.key));
             if (!hasNew) continue;
+            const incompleteUpload = hasOnlyPlaceholderVariant(shopifyProduct);
 
             let mediaNodes = null;
             try {
@@ -336,7 +344,8 @@ async function reconcileVariants(vendorProducts, shopifyByCode, ctx) {
                     throw new Error(`Adapter no implementa buildVariantPayloadForExisting`);
                 }
                 const payloads = toCreate.map(e => adapter.buildVariantPayloadForExisting(e, ctx));
-                await ctx.shopifyFns.productVariantsBulkCreate(shopifyProduct.id, payloads, 'PRESERVE_STANDALONE_VARIANT');
+                const strategy = incompleteUpload ? 'REMOVE_STANDALONE_VARIANT' : 'PRESERVE_STANDALONE_VARIANT';
+                await ctx.shopifyFns.productVariantsBulkCreate(shopifyProduct.id, payloads, strategy);
                 ctx.entry.counters.variantesAgregadas += toCreate.length;
             }
 
@@ -344,6 +353,7 @@ async function reconcileVariants(vendorProducts, shopifyByCode, ctx) {
                 await relinkVariantMedia(shopifyProduct.id, expanded, svByKey, ctx);
             }
 
+            if (incompleteUpload) continue; // se completó el alta, no es un color nuevo
             await addNuevoColorTag(shopifyProduct, ctx);
             ctx.entry.counters.coloresNuevos++;
         } catch (err) {
